@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RoadRecap prototype</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#17233f;--soft:#55617a;--navy:#1f3760;--or:#e8742a;--line:#d5dbe6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1626;--card:#19233a;--ink:#eef2fa;--soft:#a9b4ca;--navy:#2b4a7e;--line:#2f3c5a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1626;--card:#19233a;--ink:#eef2fa;--soft:#a9b4ca;--navy:#2b4a7e;--line:#2f3c5a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:400px;margin:0 auto;min-height:100vh;padding:0 14px 24px}
+header{background:var(--navy);color:#fff;margin:0 -14px 14px;padding:14px;border-bottom:5px solid var(--or)}
+h1{font-size:22px;margin:0}header p{margin:0;font-size:13px}
+h2{font-size:19px;margin:12px 0 8px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 12px;cursor:pointer}
+button.main{background:var(--or);border-color:var(--or);color:#17233f;width:100%;margin-top:8px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+nav button{flex:1;font-size:13px;padding:8px 4px}
+nav button[aria-current]{background:var(--navy);color:#fff}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.box small{color:var(--soft);display:block}
+.miss{border-left:5px solid var(--or)}
+.warn{border:2px solid var(--or)}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+li.on{background:var(--or);color:#17233f;border-radius:4px;padding:2px 6px}
+textarea{width:100%;min-height:70px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+progress{width:100%;accent-color:var(--or)}
+.note{font-size:13px;color:var(--soft)}
+</style></head><body><main>
+<header><h1>RoadRecap</h1><p>Class group folder, Section A (sample data)</p></header>
+<nav id="nav"></nav>
+<div id="view" aria-live="polite"></div>
+</main>
+<script>
+const R=[
+{s:"Biochemistry",t:"Enzymes",miss:1,p:["Most enzymes are proteins.","They speed up reactions by lowering activation energy.","The active site fits particular substrates.","Temperature and pH affect their activity.","An enzyme is not used up in the reaction."],e:"Amylase in saliva starts breaking down starch.",h:"Explain how temperature affects enzyme activity.",d:"Why does high heat stop an enzyme working?"},
+{s:"Physics",t:"First law of thermodynamics",p:["Energy is conserved.","Change in internal energy equals Q minus W.","Q is positive when the system gains heat.","W is positive when the system does work.","Internal energy depends only on the state."],e:"If Q is 500 joules and W is 200 joules, internal energy rises by 300 joules.",h:"Find the change when Q is 800 joules and W is 350 joules.",d:"When is W negative?"},
+{s:"Statistics",t:"Mean, median and mode",fail:1,p:["The mean is the total divided by the count.","The median is the middle value in order.","The mode is the most frequent value.","Extreme values pull the mean.","The median suits skewed data."],e:"For 2, 3, 3, 4, 18: mean 6, median 3, mode 3.",h:"Find all three for 5, 7, 7, 9, 22.",d:"When is the mode more useful than the mean?"}];
+let tab=0,cur=0,part=0,playing=false,doubt="",fb="",reported=false,fixed=false,checked=false,busy=-1;
+const saved=new Set(),$=id=>document.getElementById(id),synth=window.speechSynthesis;
+const parts=r=>["Topic: "+r.s+", "+r.t+".","Five key points. "+r.p.join(" "),"Example. "+r.e,"Homework. "+r.h,"Note one doubt to ask your teacher."];
+const card=r=>`<ol>${r.p.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+function stop(){playing=false;if(synth)synth.cancel()}
+function say(){
+ if(!synth){playing=false;draw();return}
+ synth.cancel();
+ const u=new SpeechSynthesisUtterance(parts(R[cur])[part]);u.lang="en-IN";u.rate=.95;
+ u.onend=()=>{if(!playing||u!==window.u)return;if(part<4){part++;draw();say()}else{playing=false;draw()}};
+ window.u=u;synth.speak(u)}
+function go(n){stop();tab=n;draw();scrollTo(0,0)}
+function pick(i){cur=i;part=0;go(1)}
+function download(){busy=cur;draw();setTimeout(()=>{const i=busy;busy=-1;if(!R[i].fail||fixed)saved.add(i);else R[i].tried=1;draw()},1400)}
+function play(){if(playing)stop();else{playing=true;say()}draw()}
+function save(){const v=$("q").value.trim();if(!v){$("msg").textContent="Type a doubt first.";return}doubt=R[cur].s+": "+v;go(3)}
+const S=[
+()=>`<h2>Class recaps</h2>`+R.map((r,i)=>`<div class="box ${r.miss?"miss":""}"><b>${r.s}</b>: ${r.t}<small>${r.miss?"You missed this class":"Today’s class"}. Teacher checked. Short sample audio.</small><button class="main" onclick="pick(${i})">${saved.has(i)?"Listen (saved offline)":"Open recap"}</button></div>`).join(""),
+()=>{const r=R[cur],h=`<h2>${r.s}: ${r.t}</h2>`;
+ if(busy===cur)return h+`<div class="box">Saving for offline use…<progress></progress></div>`;
+ if(saved.has(cur))return h+`<div class="box"><b>✓ Saved offline</b><small>No network needed on the journey.</small><button class="main" onclick="go(2)">Listen now</button></div>`;
+ if(r.tried&&!fixed)return h+`<div class="box warn"><b>Download failed</b><small>The audio file did not save. Here are the key points to read for now.</small></div><div class="box"><b>Backup text card</b>${card(r)}<small>Homework: ${r.h}</small></div>`+(reported?`<div class="box">Report sent. The note captain will re-upload within 24 hours.</div><button class="main" onclick="go(4)">See the note captain’s side</button>`:`<button class="main" onclick="reported=true;draw()">Didn’t work, tell the captain</button>`)+`<button class="main" onclick="download()">Try download again</button>`;
+ return h+`<div class="box">${fixed&&r.fail?"<b>Re-uploaded by the note captain.</b>":"Best done on college Wi-Fi or at home."}<button class="main" onclick="download()">Download for offline</button></div>`},
+()=>{const r=R[cur];if(!saved.has(cur))return `<h2>Listen</h2><div class="box">No saved recap is selected.<button class="main" onclick="go(0)">Choose a recap</button></div>`;
+ return `<h2>${r.s}: ${r.t}</h2><div class="box warn">Use one earphone at low volume. Pause in crowds.</div><button class="main" onclick="play()">${playing?"Pause":"Play part "+(part+1)+" of 5"}</button><button class="main" onclick="stop();part=0;draw()">Start again</button><div class="box" style="margin-top:10px"><ol>${["Topic","Five key points","Example","Homework","One doubt"].map((n,i)=>`<li class="${i===part?"on":""}">${n}</li>`).join("")}</ol><p>${parts(r)[part]}</p><progress max="5" value="${part+1}"></progress></div>${synth?"":"<p class='note'>This browser cannot play the voice. Read the text above.</p>"}<label for="q"><b>Note a doubt</b></label><textarea id="q" placeholder="${r.d}"></textarea><p id="msg" class="note"></p><button class="main" onclick="save()">Save doubt</button>`},
+()=>`<h2>Next morning</h2>`+(doubt?`<div class="box miss"><small>Ask your teacher</small><b id="dt"></b></div><div class="box">Did the recap help?<button class="main" onclick="fb='Helped';draw()">Helped</button><button class="main" onclick="fb='Didn’t work';draw()">Didn’t work</button><small>${fb?"Feedback sent: "+fb:""}</small></div>`:`<div class="box">No doubt saved yet. Listen to a recap and note one.<button class="main" onclick="go(0)">Choose a recap</button></div>`),
+()=>`<h2>Note captain and teacher</h2><div class="box ${reported&&!fixed?"warn":""}"><b>Reports</b><small>${fixed?"Statistics file re-uploaded.":reported?"Statistics: a student’s download failed.":"No problems reported."}</small>${reported&&!fixed?`<button class="main" onclick="fixed=true;draw()">Re-upload Statistics</button>`:""}${fixed?`<button class="main" onclick="pick(2)">Back to the student</button>`:""}</div><div class="box"><b>New recap: Physics, second law</b><small>Recorded by the note captain (sample).</small><label><input type="checkbox" id="c" ${checked?"checked":""} ${checked===2?"disabled":""} onchange="checked=this.checked;draw()"> Teacher: I checked this content</label><button class="main" ${checked===true?"":"disabled"} onclick="checked=2;draw()">${checked===2?"Posted to class group":"Post recap"}</button></div>`];
+function draw(){
+ $("nav").innerHTML=["Recaps","Download","Listen","Next day","Captain"].map((n,i)=>`<button ${i===tab?"aria-current='page'":""} onclick="go(${i})">${n}</button>`).join("");
+ const old=$("q")&&$("q").value;$("view").innerHTML=S[tab]();
+ if($("q")&&old)$("q").value=old;if($("dt"))$("dt").textContent=doubt;}
+draw();
+</script></body></html>
